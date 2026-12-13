@@ -8,7 +8,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// AuthenticateToken middleware that validates bearer tokens against the tokens table
+// AuthenticateToken middleware that validates bearer tokens against the tokens
+// table, and lets through only admins (users.is_admin). auth_db is shared with
+// admin-site-api, where anyone can now make an account with Google; those
+// accounts are not admins and must not edit jokes. The column comes from
+// admin-site-api's db/migrations/003_user_admin_flag.sql, which has to run
+// before this code deploys.
 func AuthenticateToken(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get the Authorization header
@@ -49,6 +54,12 @@ func AuthenticateToken(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
+		if !isAdmin(db, user) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Admins only"})
+			c.Abort()
+			return
+		}
+
 		// Store in context
 		c.Set("user", user)
 		c.Set("token", tokenString)
@@ -74,4 +85,12 @@ func isValidTokenForUser(db *gorm.DB, token string, user string) bool {
 	}
 
 	return count > 0
+}
+
+// isAdmin reports whether user has users.is_admin set. Any error (including
+// the column not existing yet) counts as no.
+func isAdmin(db *gorm.DB, user string) bool {
+	var admin bool
+	err := db.Raw("SELECT is_admin FROM users WHERE username = ?", user).Scan(&admin).Error
+	return err == nil && admin
 }

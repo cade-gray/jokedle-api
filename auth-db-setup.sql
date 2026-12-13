@@ -9,10 +9,13 @@ CREATE TABLE users (
   idusers SERIAL PRIMARY KEY,
   username VARCHAR(45) NOT NULL,
   password VARCHAR(100) NOT NULL,
+  -- Only admins may use the protected /joke routes. Existing databases get
+  -- this column from admin-site-api's db/migrations/003_user_admin_flag.sql.
+  is_admin BOOLEAN NOT NULL DEFAULT false,
   CONSTRAINT username_unique UNIQUE (username)
 );
-INSERT INTO users (username, password) 
-VALUES ('jokedleadmin', 'password');
+INSERT INTO users (username, password, is_admin)
+VALUES ('jokedleadmin', 'password', true);
 INSERT INTO tokens (username, token)
 VALUES ('jokedleadmin', 'token');
 
